@@ -275,12 +275,15 @@
      - Kris 6-frame sprint + Omega Flowery 3-frame hover, both with zero-jitter historical-trajectory 7-color trails
      ------------------------------------------------------------------------ */
   const kris = { file: 'kris-plat-run.png', width: 41, height: 34, frames: 6, fps: 12 };
+  const susie = { file: 'susie-plat-run.png', width: 38, height: 43, frames: 6, fps: 11.5 };
+  const ralsei = { file: 'ralsei-plat-run.png', width: 31, height: 47, frames: 4, fps: 9.5 };
   const flowery = { file: 'omegaflowery-pose.png', width: 31, height: 63, frames: 3, fps: 7.5 };
   const skyStrip = { file: 'sunrise-sky.webp', image: null };
   const cliffsStrip = { file: 'sunrise-cliffs.webp', image: null };
   const fieldStrip = { file: 'sunrise-field.webp', image: null };
   const groundStrip = { file: 'sunrise-ground.webp', image: null };
   const soulColors = ['#77ff77', '#77ffff', '#ffff77', '#7777ff', '#ff77ff', '#ff7777'];
+  const bondColors = ['#38bdf8', '#e879f9', '#34d399', '#67e8f9', '#f0abfc', '#6ee7b7'];
   // Per-frame boot baseline, measured from the top of each sprite cell.
   const krisBootY = [33, 34, 34, 33, 34, 34];
   const trailHues = [0, 42, 85, 145, 195, 245, 295];
@@ -309,7 +312,7 @@
     tintCtx = tintCanvas.getContext('2d');
     tintCtx.imageSmoothingEnabled = false;
 
-    for (const asset of [kris, flowery, skyStrip, cliffsStrip, fieldStrip, groundStrip]) {
+    for (const asset of [kris, susie, ralsei, flowery, skyStrip, cliffsStrip, fieldStrip, groundStrip]) {
       asset.image = new Image();
       asset.image.addEventListener('load', () => {
         if (motionQuery.matches && isSunriseVisible()) paintSunrise(0);
@@ -351,6 +354,9 @@
       return Math.round(Math.max(halfWidth + inset,
         Math.min(projectX(anchor), canvas.width - halfWidth - 2 * pixel)) - halfWidth);
     };
+    const krisX = spriteX(0.41, kris);
+    const susieX = Math.round(Math.max(36 * pixel, krisX - 44 * pixel));
+    const ralseiX = Math.round(Math.max(6 * pixel, susieX - 33 * pixel));
     sunriseLayout = {
       pixel,
       imgX,
@@ -368,7 +374,9 @@
       sunCx: projectX(704 / 1024),
       sunR: (134 / 1024) * imgW,
       grassY: Math.round(projectY(0.774)),
-      krisX: spriteX(0.27, kris),
+      krisX,
+      susieX,
+      ralseiX,
       floweryX: spriteX(0.73, flowery),
       floweryY: projectY(0.31),
     };
@@ -612,8 +620,8 @@
   }
 
   // Zero-jitter trajectory-locked trail: every ghost sits at the actor's EXACT past y(t - i*stepDt) & frame!
-  function paintTrail(sprite, x, getYAt, pixel, t, hue, stepDt, maxAlpha = 0.68) {
-    const spacing = Math.min(8 * pixel, x / trailHues.length);
+  function paintTrail(sprite, x, getYAt, pixel, t, hue, stepDt, maxAlpha = 0.68, spacingMul = 8) {
+    const spacing = Math.min(spacingMul * pixel, x / trailHues.length);
     for (let i = trailHues.length; i >= 1; i--) {
       const ghostT = Math.max(0, t - i * stepDt);
       const ghostFrame = spriteFrame(sprite, ghostT);
@@ -631,18 +639,85 @@
     ctx.drawImage(image, frame * width, 0, width, height, x, y, width * pixel, height * pixel);
   }
 
+  // Style-A spectral companion: translucent original sprite + theme soul-color neon outline + short ribbon trail
+  function paintCompanionPhantom(sprite, x, getYAt, hue, pixel, t, stepDt, phantomAlpha) {
+    if (!sprite.image || !sprite.image.naturalWidth) return;
+    const frame = spriteFrame(sprite, t);
+    const y = Math.round(getYAt(t, frame));
+    const cx = x + (sprite.width * pixel) / 2;
+    const cy = y + (sprite.height * pixel) / 2;
+
+    // Gentle themed soul resonance aura behind companion
+    const auraR = Math.max(sprite.width, sprite.height) * pixel * 0.72;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const aura = ctx.createRadialGradient(cx, cy, pixel * 2, cx, cy, auraR);
+    aura.addColorStop(0, `hsla(${hue}, 92%, 68%, ${(phantomAlpha * 0.42).toFixed(3)})`);
+    aura.addColorStop(0.55, `hsla(${hue}, 88%, 58%, ${(phantomAlpha * 0.16).toFixed(3)})`);
+    aura.addColorStop(1, `hsla(${hue}, 88%, 58%, 0)`);
+    ctx.fillStyle = aura;
+    ctx.fillRect(cx - auraR, cy - auraR, auraR * 2, auraR * 2);
+    ctx.restore();
+
+    // 3 short historical-trajectory single-hue afterimages
+    const spacing = Math.min(6 * pixel, x / 4);
+    for (let i = 3; i >= 1; i--) {
+      const ghostT = Math.max(0, t - i * stepDt);
+      const ghostFrame = spriteFrame(sprite, ghostT);
+      const ghostY = Math.round(getYAt(ghostT, ghostFrame));
+      ctx.globalAlpha = phantomAlpha * (0.40 * ((4 - i) / 4));
+      paintTintedSprite(sprite, ghostFrame, hue, Math.round(x - i * spacing), ghostY, pixel);
+    }
+
+    // Crisp luminous pixel outline + ethereal translucent original sprite body
+    ctx.globalAlpha = Math.min(0.62, phantomAlpha * 1.12);
+    paintTintedSprite(sprite, frame, hue, x, y, pixel, true);
+    ctx.globalAlpha = phantomAlpha;
+    paintSprite(sprite, frame, x, y, pixel);
+    ctx.globalAlpha = 1;
+  }
+
   function paintSunrise(t) {
     if (!sunriseLayout) return;
-    const { pixel, grassY, krisX, floweryX, floweryY } = sunriseLayout;
+    const { pixel, grassY, krisX, susieX, ralseiX, floweryX, floweryY } = sunriseLayout;
     const hue = (t * 210) % 360;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     const sunLift = paintParallaxBackdropAndSun(t);
     paintWind(t, floweryY, grassY, pixel, sunLift);
 
-    // Rainbow trails subtly gain extra vibrancy during deeper twilight dips!
+    // Rainbow trails & Fun Gang bond phantoms subtly brighten during deeper twilight dips!
     const trailBoost = 1 + (1 - sunLift) * 0.14;
+    const phantomAlpha = 0.32 + (1 - sunLift) * 0.11 + Math.sin(t * 2.2) * 0.03;
 
+    // 1. Ralsei (hatless Ch5 dash) spectral bond phantom gliding smoothly right behind Susie (emerald hue 156)
+    const ralseiYAt = (tau) => {
+      const lift = (1 - Math.cos(tau * 3.8 * Math.PI + 2.1)) * pixel * 0.65;
+      return grassY - 51 * pixel - lift;
+    };
+    paintCompanionPhantom(ralsei, ralseiX, ralseiYAt, 156, pixel, t, 0.050, phantomAlpha);
+
+    // 2. Susie spectral bond phantom sprinting along the golden grass behind Kris (magenta hue 298)
+    const susieYAt = (tau) => {
+      const lift = (1 - Math.cos(tau * 3.8 * Math.PI + 1.1)) * pixel * 0.45;
+      return grassY - 43 * pixel - lift;
+    };
+    paintCompanionPhantom(susie, susieX, susieYAt, 298, pixel, t, 0.048, phantomAlpha);
+
+    // 3. Fun Gang trio bond motes (cyan / magenta / emerald) echoing Flowery's 6 soul motes across the sky
+    const trioCx = susieX + 18 * pixel;
+    const trioCy = grassY - 22 * pixel;
+    for (const [i, color] of bondColors.entries()) {
+      const angle = -t * 1.45 + i * (Math.PI / 3);
+      const mx = trioCx + Math.cos(angle) * (44 + 5 * Math.sin(t * 2.1 + i)) * pixel;
+      const my = trioCy + Math.sin(angle) * (16 + 3 * Math.cos(t * 2.3 + i)) * pixel;
+      ctx.globalAlpha = 0.48 + 0.34 * Math.sin(t * 2.4 + i);
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(mx), Math.round(my), pixel, pixel);
+    }
+    ctx.globalAlpha = 1;
+
+    // 4. Solid Kris leading the charge with sleek compact 7-color rainbow trail
     if (kris.image && kris.image.naturalWidth) {
       const krisYAt = (tau, frame) => {
         const lift = (1 - Math.cos(tau * 4 * Math.PI)) * pixel * 0.42;
@@ -650,7 +725,7 @@
       };
       const frame = spriteFrame(kris, t);
       const y = Math.round(krisYAt(t, frame));
-      paintTrail(kris, krisX, krisYAt, pixel, t, hue, 0.042, Math.min(0.82, 0.68 * trailBoost));
+      paintTrail(kris, krisX, krisYAt, pixel, t, hue, 0.036, Math.min(0.82, 0.68 * trailBoost), 4.8);
       paintSprite(kris, frame, krisX, y, pixel);
     }
 
