@@ -225,11 +225,14 @@ function buildNavTree(collections) {
       label: '随笔',
       en: 'Blog',
       href: '/blog/',
-      children: collections.blogCategories.map((item) => ({
-        slug: item.slug,
-        label: item.shortTitle,
-        href: item.href,
-      })),
+      children: [
+        { slug: '__overview__', label: '总览', href: '/blog/' },
+        ...collections.blogCategories.map((item) => ({
+          slug: item.slug,
+          label: item.shortTitle,
+          href: item.href,
+        })),
+      ],
     },
     {
       id: 'notes',
@@ -237,11 +240,14 @@ function buildNavTree(collections) {
       label: '笔记',
       en: 'Notes',
       href: '/notes/',
-      children: collections.notes.map((item) => ({
-        slug: item.slug,
-        label: item.shortTitle,
-        href: item.href,
-      })),
+      children: [
+        { slug: '__overview__', label: '总览', href: '/notes/' },
+        ...collections.notes.map((item) => ({
+          slug: item.slug,
+          label: item.shortTitle,
+          href: item.href,
+        })),
+      ],
     },
     {
       id: 'projects',
@@ -249,11 +255,14 @@ function buildNavTree(collections) {
       label: '项目',
       en: 'Projects',
       href: '/projects/',
-      children: collections.projects.map((item) => ({
-        slug: item.slug,
-        label: item.shortTitle,
-        href: item.href,
-      })),
+      children: [
+        { slug: '__overview__', label: '总览', href: '/projects/' },
+        ...collections.projects.map((item) => ({
+          slug: item.slug,
+          label: item.shortTitle,
+          href: item.href,
+        })),
+      ],
     },
   ];
 }
@@ -671,6 +680,7 @@ function buildBlogIndexPage(categories, posts, navTree, assetHashes) {
     title: '随笔',
     description: 'JZWXZ 的随手博客分类目录与近期文章。',
     activeNav: 'blog',
+    activeSlug: '__overview__',
     navTree,
     assetHashes,
     contentHtml,
@@ -808,6 +818,7 @@ function buildNotesIndexPage(notes, navTree, assetHashes) {
     title: '学习笔记',
     description: 'JZWXZ 的学习笔记目录：抽象代数等数理与课程笔记。',
     activeNav: 'notes',
+    activeSlug: '__overview__',
     navTree,
     assetHashes,
     contentHtml,
@@ -979,6 +990,7 @@ function buildProjectsIndexPage(projects, navTree, assetHashes) {
     title: '项目介绍',
     description: 'JZWXZ 的个人项目目录与实现说明。',
     activeNav: 'projects',
+    activeSlug: '__overview__',
     navTree,
     assetHashes,
     contentHtml,
