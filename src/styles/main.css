@@ -70,6 +70,31 @@
   --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.42);
 }
 
+[data-theme="light"][data-light-scene="sunrise"] {
+  /* Light Mode · Sunrise Flowery Chase: Warm Ivory Frosted Glass + Crisp Espresso Ink */
+  --bg: #fdf3ea;
+  --bg-sidebar: rgba(255, 249, 243, 0.84);
+  --surface: rgba(255, 251, 247, 0.82);
+  --surface-strong: rgba(255, 252, 248, 0.90);
+  --surface-subtle: rgba(255, 244, 234, 0.78);
+  --surface-hover: rgba(255, 236, 220, 0.90);
+
+  --ink: #24171d;
+  --ink-secondary: #5c434d;
+  --ink-muted: #8b6d79;
+
+  --border: rgba(186, 102, 74, 0.22);
+  --border-strong: rgba(186, 102, 74, 0.38);
+
+  --accent: #c85a32;
+  --accent-hover: #a94420;
+  --accent-soft: rgba(200, 90, 50, 0.13);
+  --code-bg: rgba(255, 246, 238, 0.90);
+  --code-border: rgba(186, 102, 74, 0.20);
+  --shadow-sm: 0 2px 8px rgba(84, 34, 46, 0.08);
+  --shadow-md: 0 12px 32px rgba(84, 34, 46, 0.12);
+}
+
 /* ==========================================================================
    Reset & Base
    ========================================================================== */
@@ -147,7 +172,8 @@ button {
   transition: opacity 0.35s ease, visibility 0.35s ease;
 }
 
-[data-theme="dark"] .castle-backdrop {
+[data-theme="dark"] .castle-backdrop,
+[data-theme="light"][data-light-scene="sunrise"] .castle-backdrop {
   opacity: 1;
   visibility: visible;
 }
@@ -247,12 +273,41 @@ button {
   opacity: 0.22;
 }
 
-/* Dark Mode Article-End Scenic Tail (hidden in Light Mode) */
+[data-theme="light"][data-light-scene="sunrise"] .castle-backdrop-art {
+  background-image: url("/assets/deltarune/sunrise-bg.webp");
+  background-size: cover;
+  background-position: center 65%;
+  transform: scale(1.01);
+}
+
+[data-theme="light"][data-light-scene="sunrise"] .castle-backdrop-spires,
+[data-theme="light"][data-light-scene="sunrise"] .castle-backdrop-ralsei {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+[data-theme="light"][data-light-scene="sunrise"] .castle-backdrop-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 246, 236, 0.16) 0%,
+    rgba(255, 244, 234, 0.06) 44%,
+    rgba(255, 240, 234, 0.10) 76%,
+    rgba(64, 24, 48, 0.16) 100%
+  );
+}
+
+[data-theme="light"][data-light-scene="sunrise"][data-scenic="true"] .castle-backdrop-scrim {
+  opacity: 0;
+}
+
+/* Scenic Article-End Tail (shown in Dark Castle Town & Light Sunrise) */
 .scenic-tail {
   display: none;
 }
 
-[data-theme="dark"] .scenic-tail {
+[data-theme="dark"] .scenic-tail,
+[data-theme="light"][data-light-scene="sunrise"] .scenic-tail {
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -269,21 +324,35 @@ button {
   color: rgba(186, 202, 236, 0.36);
 }
 
-/* Scenic Mode: gently fade out content & footer to admire Castle Town */
+.scenic-tail-hint--sunrise,
+[data-theme="light"][data-light-scene="sunrise"] .scenic-tail-hint:not(.scenic-tail-hint--sunrise) {
+  display: none;
+}
+
+[data-theme="light"][data-light-scene="sunrise"] .scenic-tail-hint--sunrise {
+  display: inline;
+  color: rgba(255, 245, 232, 0.85);
+  text-shadow: 0 1px 6px rgba(48, 16, 36, 0.55);
+}
+
+/* Scenic Mode: gently fade out content & footer */
 .main-content,
 .page-footer {
   transition: opacity 0.28s ease, transform 0.28s ease;
 }
 
 [data-theme="dark"][data-scenic="true"] .main-content,
-[data-theme="dark"][data-scenic="true"] .page-footer {
+[data-theme="dark"][data-scenic="true"] .page-footer,
+[data-theme="light"][data-light-scene="sunrise"][data-scenic="true"] .main-content,
+[data-theme="light"][data-light-scene="sunrise"][data-scenic="true"] .page-footer {
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
   user-select: none;
 }
 
-[data-theme="dark"][data-scenic="true"] .main-wrap {
+[data-theme="dark"][data-scenic="true"] .main-wrap,
+[data-theme="light"][data-light-scene="sunrise"][data-scenic="true"] .main-wrap {
   cursor: pointer;
 }
 
@@ -311,6 +380,19 @@ button {
   background: rgba(18, 24, 44, 0.9);
 }
 
+[data-theme="light"][data-light-scene="sunrise"] .scenic-exit-btn {
+  border-color: var(--border-strong);
+  background: rgba(255, 250, 244, 0.84);
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgba(72, 24, 38, 0.22);
+}
+
+[data-theme="light"][data-light-scene="sunrise"] .scenic-exit-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(255, 252, 248, 0.94);
+}
+
 /* ==========================================================================
    App Shell: Fixed Sidebar + Scrollable Main Column
    ========================================================================== */
@@ -335,7 +417,8 @@ button {
   transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.25s ease;
 }
 
-[data-theme="dark"] .sidebar {
+[data-theme="dark"] .sidebar,
+[data-theme="light"][data-light-scene="sunrise"] .sidebar {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
@@ -581,10 +664,58 @@ button {
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.scene-switcher {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+[data-theme="dark"] .sidebar-footer {
+  display: flex;
+}
+
+[data-theme="dark"] .scene-switcher {
+  display: none;
+}
+
+.scene-switcher button {
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.76rem;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.scene-switcher button:hover {
+  color: var(--ink);
+}
+
+[data-light-scene="paper"] .scene-switcher [data-light-scene-btn="paper"],
+[data-light-scene="sunrise"] .scene-switcher [data-light-scene-btn="sunrise"] {
+  border-color: var(--border-strong);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.scene-switcher button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .footer-controls {
@@ -605,7 +736,8 @@ button {
   transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
 }
 
-[data-theme="dark"] .scenic-toggle {
+[data-theme="dark"] .scenic-toggle,
+[data-theme="light"][data-light-scene="sunrise"] .scenic-toggle {
   display: grid;
 }
 
@@ -875,6 +1007,64 @@ button {
   border: 1px solid var(--border);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+}
+
+/* Warm ivory frosted glass panels in Light Sunrise mode */
+[data-theme="light"][data-light-scene="sunrise"] .welcome-hero,
+[data-theme="light"][data-light-scene="sunrise"] .page-header {
+  padding: 20px 24px;
+  border-radius: var(--radius-lg);
+  background: rgba(255, 251, 247, 0.80);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(11px);
+  -webkit-backdrop-filter: blur(11px);
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme="light"][data-light-scene="sunrise"] .index-card,
+[data-theme="light"][data-light-scene="sunrise"] .note-hero-card,
+[data-theme="light"][data-light-scene="sunrise"] .collection-card,
+[data-theme="light"][data-light-scene="sunrise"] .category-card,
+[data-theme="light"][data-light-scene="sunrise"] .article-toc,
+[data-theme="light"][data-light-scene="sunrise"] .chapter-item,
+[data-theme="light"][data-light-scene="sunrise"] .project-banner,
+[data-theme="light"][data-light-scene="sunrise"] .contact-card,
+[data-theme="light"][data-light-scene="sunrise"] .blog-tip,
+[data-theme="light"][data-light-scene="sunrise"] .blog-empty,
+[data-theme="light"][data-light-scene="sunrise"] .pdf-viewer-shell {
+  backdrop-filter: blur(11px);
+  -webkit-backdrop-filter: blur(11px);
+}
+
+[data-theme="light"][data-light-scene="sunrise"] .blog-list {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 6px 16px;
+  backdrop-filter: blur(11px);
+  -webkit-backdrop-filter: blur(11px);
+}
+
+[data-theme="light"][data-light-scene="sunrise"] .blog-list .blog-row:last-child {
+  border-bottom: 0;
+}
+
+[data-theme="light"][data-light-scene="sunrise"] .prose {
+  padding: 28px 32px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+[data-theme="light"][data-light-scene="sunrise"] .section-label {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 250, 245, 0.76);
+  color: var(--ink-secondary);
+  backdrop-filter: blur(6px);
 }
 
 /* Home Index Directory Cards */

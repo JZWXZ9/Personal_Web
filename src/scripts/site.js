@@ -1,19 +1,28 @@
 /* ==========================================================================
    JZWXZ Blog · Minimal Client Interactions
-   - Light / Castle Town Dark theme persistence
-   - Mobile sidebar drawer
-   - Authentic Deltarune Dark Fountain + Twinkling Starlight FX (Dark Mode)
+   - Theme and dark backdrop persistence
+   - Mobile sidebar drawer and PJAX navigation
+   - Castle Town and Sunrise canvas animation (Dark Mode)
    ========================================================================== */
 
 (function () {
   const STORAGE_THEME = 'jzwxz_theme';
+  const STORAGE_LIGHT_SCENE = 'jzwxz_light_scene';
   const root = document.documentElement;
   const themeBtn = document.getElementById('theme-toggle');
   const themeLabel = document.getElementById('theme-label');
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function getTheme() {
     return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  }
+
+  function getLightScene() {
+    return root.getAttribute('data-light-scene') === 'sunrise' ? 'sunrise' : 'paper';
+  }
+
+  function hasScenicBackdrop() {
+    return getTheme() === 'dark' || getLightScene() === 'sunrise';
   }
 
   /* ------------------------------------------------------------------------
@@ -259,36 +268,491 @@
     rafId = window.requestAnimationFrame(drawFrame);
   }
 
-  function syncCastleFX() {
-    if (!canvas || !ctx || reduceMotion) return;
-    if (getTheme() === 'dark' && !document.hidden) {
-      resizeCanvas();
-      if (!rafId) {
-        lastTs = 0;
-        rafId = window.requestAnimationFrame(drawFrame);
+  /* ------------------------------------------------------------------------
+     Sunrise Flowery Chase Canvas (Light Mode · 日出花海)
+     - 5-layer seamless horizontal parallax scrolling (sky, cliffs, Mode-7 flower sea, fast grass/cliff)
+     - Dynamic bobbing pixel-art sun + volumetric god rays + sun-synchronized saturation & golden-hour/twilight lighting
+     - Kris 6-frame sprint + Omega Flowery 3-frame hover, both with zero-jitter historical-trajectory 7-color trails
+     ------------------------------------------------------------------------ */
+  const kris = { file: 'kris-plat-run.png', width: 41, height: 34, frames: 6, fps: 12 };
+  const flowery = { file: 'omegaflowery-pose.png', width: 31, height: 63, frames: 3, fps: 7.5 };
+  const skyStrip = { file: 'sunrise-sky.webp', image: null };
+  const cliffsStrip = { file: 'sunrise-cliffs.webp', image: null };
+  const fieldStrip = { file: 'sunrise-field.webp', image: null };
+  const groundStrip = { file: 'sunrise-ground.webp', image: null };
+  const soulColors = ['#77ff77', '#77ffff', '#ffff77', '#7777ff', '#ff77ff', '#ff7777'];
+  // Per-frame boot baseline, measured from the top of each sprite cell.
+  const krisBootY = [33, 34, 34, 33, 34, 34];
+  const trailHues = [0, 42, 85, 145, 195, 245, 295];
+  const wind = Array.from({ length: 56 }, (_, i) => ({
+    phase: ((i * 47 + 13) % 101) / 101,
+    depth: ((i * 31 + 7) % 97) / 97,
+    speed: 0.24 + (i % 9) * 0.06,
+    size: 1 + i % 4,
+    kind: i % 3,
+  }));
+  const grassGlints = Array.from({ length: 18 }, (_, i) => ({
+    phase: ((i * 59 + 17) % 97) / 97,
+    jitterY: ((i * 19) % 7) - 3,
+    twinkle: i * 1.4,
+    width: 1 + (i % 3),
+  }));
+  let sunriseLayout;
+  let tintCtx;
+
+  function preloadSunriseSprites() {
+    if (kris.image) return;
+
+    const tintCanvas = document.createElement('canvas');
+    tintCanvas.width = kris.width + 2;
+    tintCanvas.height = flowery.height + 2;
+    tintCtx = tintCanvas.getContext('2d');
+    tintCtx.imageSmoothingEnabled = false;
+
+    for (const asset of [kris, flowery, skyStrip, cliffsStrip, fieldStrip, groundStrip]) {
+      asset.image = new Image();
+      asset.image.addEventListener('load', () => {
+        if (motionQuery.matches && isSunriseVisible()) paintSunrise(0);
+      }, { once: true });
+      asset.image.src = '/assets/deltarune/' + asset.file;
+    }
+  }
+
+  function resizeSunriseCanvas() {
+    const { width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+
+    // Match CSS cover, center 65%, then the 1.01 transform about the box center.
+    const cover = Math.max(width / 1024, height / 576);
+    const imageWidth = 1024 * cover;
+    const imageHeight = 576 * cover;
+    const imageTop = (height - imageHeight) * 0.65;
+    const projectX = (x) => ((x - 0.5) * imageWidth * 1.01 + width / 2) * canvas.width / width;
+    const projectY = (y) => ((imageTop + y * imageHeight - height / 2) * 1.01 + height / 2)
+      * canvas.height / height;
+    const imgX = projectX(0);
+    const imgY = projectY(0);
+    const imgW = projectX(1) - imgX;
+    const imgH = projectY(1) - imgY;
+
+    // Snap source pixels to whole backing pixels, including at fractional DPR.
+    const pixel = Math.min(Math.max(2, Math.round(cover * 1.01 * 2.55 * dpr)),
+      Math.max(1, Math.floor(canvas.width / 92)));
+
+    // On portrait crops, keep the actors in frame and leave room for the trails.
+    const spriteX = (anchor, sprite) => {
+      const halfWidth = sprite.width * pixel / 2;
+      const inset = Math.min(canvas.width * 0.16, trailHues.length * 8 * pixel);
+      return Math.round(Math.max(halfWidth + inset,
+        Math.min(projectX(anchor), canvas.width - halfWidth - 2 * pixel)) - halfWidth);
+    };
+    sunriseLayout = {
+      pixel,
+      imgX,
+      imgY,
+      imgW,
+      imgH,
+      skyTopY: projectY(0),
+      skyH: projectY(261 / 576) - projectY(0),
+      cliffTopY: projectY(120 / 576),
+      cliffH: projectY(261 / 576) - projectY(120 / 576),
+      horizonY: projectY(261 / 576),
+      fieldH: projectY(454 / 576) - projectY(261 / 576),
+      groundTopY: projectY(424 / 576),
+      groundH: projectY(1) - projectY(424 / 576),
+      sunCx: projectX(704 / 1024),
+      sunR: (134 / 1024) * imgW,
+      grassY: Math.round(projectY(0.774)),
+      krisX: spriteX(0.27, kris),
+      floweryX: spriteX(0.73, flowery),
+      floweryY: projectY(0.31),
+    };
+  }
+
+  function drawTiledStrip(img, scrollPx, topY, tileW, drawH, sy = 0, sh = 0) {
+    if (!img || !img.naturalWidth || tileW <= 0) return;
+    const srcH = sh || img.naturalHeight;
+    const shift = ((scrollPx % tileW) + tileW) % tileW;
+    let x = -shift;
+    while (x < canvas.width + 2) {
+      ctx.drawImage(
+        img,
+        0, sy, img.naturalWidth, srcH,
+        Math.floor(x), Math.floor(topY), Math.ceil(tileW) + 1, Math.ceil(drawH) + 1
+      );
+      x += tileW;
+    }
+  }
+
+  function paintParallaxBackdropAndSun(t) {
+    const {
+      imgW, imgH, skyTopY, skyH, cliffTopY, cliffH,
+      horizonY, fieldH, groundTopY, groundH, sunCx, sunR, grassY, pixel,
+    } = sunriseLayout;
+
+    // Gentle dreamy sun cycle: sunLift = 0 (low dramatic twilight) -> 1 (radiant golden sunrise peak)
+    const bobPhase = Math.sin(t * 0.92);
+    const sunLift = (1 - bobPhase) * 0.5;
+    const sunBob = bobPhase * sunR * 0.22;
+    const sunCy = horizonY - sunR * 0.02 + sunBob;
+
+    // GPU-composited dynamic saturation & warm exposure breathing in sync with sun elevation
+    const sat = 1.04 + sunLift * 0.22;
+    const bri = 0.93 + sunLift * 0.13;
+    canvas.style.filter = `saturate(${sat.toFixed(3)}) brightness(${bri.toFixed(3)})`;
+
+    // Layer 1: Slowly drifting sunset sky & crimson clouds
+    if (skyStrip.image && skyStrip.image.naturalWidth) {
+      drawTiledStrip(skyStrip.image, t * imgW * 0.018, skyTopY, imgW, skyH);
+    }
+
+    // Layer 2: Bobbing pixel-stepped sun + radiant corona + volumetric god rays (clipped above horizon)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, canvas.width, Math.ceil(horizonY));
+    ctx.clip();
+
+    // Volumetric golden sunbeams fanning from behind the scrolling cliffs (stronger when sun rises!)
+    const rayIntensity = 0.06 + sunLift * 0.14;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (let r = 0; r < 5; r++) {
+      const baseAngle = -Math.PI * 0.88 + r * 0.36 + Math.sin(t * 0.45 + r * 1.3) * 0.04;
+      const spread = 0.08 + (r % 2) * 0.035;
+      const len = sunR * (4.2 + sunLift * 1.4);
+      const rayGrad = ctx.createRadialGradient(sunCx, sunCy, sunR * 0.4, sunCx, sunCy, len);
+      rayGrad.addColorStop(0, `rgba(255, 232, 132, ${(rayIntensity * 1.25).toFixed(3)})`);
+      rayGrad.addColorStop(0.5, `rgba(255, 184, 78, ${(rayIntensity * 0.55).toFixed(3)})`);
+      rayGrad.addColorStop(1, 'rgba(255, 150, 50, 0)');
+      ctx.fillStyle = rayGrad;
+      ctx.beginPath();
+      ctx.moveTo(sunCx, sunCy);
+      ctx.arc(sunCx, sunCy, len, baseAngle - spread, baseAngle + spread);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Breathing solar corona
+    const glowR = sunR * (1.55 + sunLift * 0.38);
+    const corona = ctx.createRadialGradient(sunCx, sunCy, sunR * 0.42, sunCx, sunCy, glowR);
+    corona.addColorStop(0, `rgba(255, 250, 168, ${(0.44 + sunLift * 0.24).toFixed(3)})`);
+    corona.addColorStop(0.52, `rgba(255, 198, 76, ${(0.18 + sunLift * 0.16).toFixed(3)})`);
+    corona.addColorStop(1, 'rgba(255, 160, 48, 0)');
+    ctx.fillStyle = corona;
+    ctx.fillRect(sunCx - glowR, sunCy - glowR, glowR * 2, glowR * 2);
+
+    // Pixel-quantized scanline sun disc (shifts smoothly from warm amber-gold when low to bright lemon-gold at peak)
+    const step = Math.max(2, Math.round(pixel * 1.1));
+    const topY = Math.floor((sunCy - sunR) / step) * step;
+    const botY = Math.ceil(Math.min(horizonY, sunCy + sunR));
+    const sunG = Math.round(234 + sunLift * 21);
+    const sunB = Math.round(86 + sunLift * 52);
+    ctx.fillStyle = `rgb(255, ${sunG}, ${sunB})`;
+    for (let y = topY; y < botY; y += step) {
+      const dy = (y + step * 0.5) - sunCy;
+      if (Math.abs(dy) >= sunR) continue;
+      const halfW = Math.round(Math.sqrt(sunR * sunR - dy * dy) / step) * step;
+      if (halfW > 0) {
+        const barH = Math.min(step, Math.ceil(horizonY) - y);
+        ctx.fillRect(Math.round(sunCx - halfW), y, halfW * 2, barH);
       }
-    } else if (rafId) {
-      window.cancelAnimationFrame(rafId);
+    }
+    ctx.restore();
+
+    // Layer 3: Mid-distance jagged canyon spires gliding smoothly across the bobbing sun
+    if (cliffsStrip.image && cliffsStrip.image.naturalWidth) {
+      drawTiledStrip(cliffsStrip.image, t * imgW * 0.055, cliffTopY, imgW, cliffH);
+    }
+
+    // Layer 4: Mode-7 perspective flower-sea plain (7 horizontal depth bands accelerating toward viewer!)
+    if (fieldStrip.image && fieldStrip.image.naturalWidth) {
+      const bands = 7;
+      const srcH = fieldStrip.image.naturalHeight;
+      for (let b = 0; b < bands; b++) {
+        const frac0 = b / bands;
+        const frac1 = (b + 1) / bands;
+        const sy = Math.floor(frac0 * srcH);
+        const sh = Math.max(1, Math.ceil(frac1 * srcH) - sy);
+        const dy = horizonY + frac0 * fieldH;
+        const dh = (frac1 - frac0) * fieldH + 1;
+        // Speed ramps quadratically from distant horizon (0.08) to foreground approach (0.31)
+        const depthT = (b + 0.5) / bands;
+        const bandSpeed = imgW * (0.08 + depthT * depthT * 0.24);
+        drawTiledStrip(fieldStrip.image, t * bandSpeed, dy, imgW, dh, sy, sh);
+      }
+    }
+
+    // Sun-synchronized golden reflection sheen shimmering across the flower sea below the horizon
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, Math.floor(horizonY), canvas.width, Math.ceil(fieldH));
+    ctx.clip();
+    const sheenAlpha = 0.14 + sunLift * 0.20;
+    const sheenRx = sunR * (1.35 + sunLift * 0.45);
+    const sheenRy = imgH * (0.085 + sunLift * 0.055);
+    ctx.translate(sunCx, horizonY);
+    ctx.scale(sheenRx, sheenRy);
+    const sheen = ctx.createRadialGradient(0, 0, 0.06, 0, 0, 1);
+    sheen.addColorStop(0, `rgba(255, 238, 152, ${sheenAlpha.toFixed(3)})`);
+    sheen.addColorStop(0.55, `rgba(255, 198, 128, ${(sheenAlpha * 0.45).toFixed(3)})`);
+    sheen.addColorStop(1, 'rgba(255, 180, 110, 0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+
+    // Layer 5: High-speed foreground golden tallgrass & cliff rock racing beneath Kris's boots!
+    const groundScroll = t * imgW * 0.42;
+    if (groundStrip.image && groundStrip.image.naturalWidth) {
+      drawTiledStrip(groundStrip.image, groundScroll, groundTopY, imgW, groundH);
+    }
+
+    // Sparkling sunlit rim glints streaking across the rushing tallgrass tips as sun rises
+    if (sunLift > 0.15) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const unit = Math.max(1, Math.floor(pixel * 0.55));
+      for (const g of grassGlints) {
+        const travel = g.phase - t * 0.42;
+        const gx = Math.round(((travel % 1) + 1) % 1 * canvas.width);
+        const gy = Math.round(grassY - pixel * 3 + g.jitterY * unit);
+        const sparkle = 0.45 + 0.55 * Math.sin(t * 7.5 + g.twinkle);
+        ctx.fillStyle = `rgba(255, 238, 150, ${(sunLift * sparkle * 0.55).toFixed(3)})`;
+        ctx.fillRect(gx, gy, g.width * unit * 2, unit);
+      }
+      ctx.restore();
+    }
+
+    // Layer 6: Sun-synchronized atmospheric color grade (radiant golden-hour bloom <-> deep twilight contrast)
+    // Applied BEFORE characters so Kris, Flowery & their 7-color trails pop vividly in twilight dips!
+    ctx.save();
+    if (sunLift >= 0.5) {
+      const goldenAmt = (sunLift - 0.5) * 2; // 0..1
+      ctx.globalCompositeOperation = 'screen';
+      const bloomGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      bloomGrad.addColorStop(0, `rgba(255, 192, 92, ${(goldenAmt * 0.15).toFixed(3)})`);
+      bloomGrad.addColorStop(0.5, `rgba(255, 162, 112, ${(goldenAmt * 0.10).toFixed(3)})`);
+      bloomGrad.addColorStop(1, `rgba(255, 140, 88, ${(goldenAmt * 0.04).toFixed(3)})`);
+      ctx.fillStyle = bloomGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else {
+      const duskAmt = (0.5 - sunLift) * 2; // 0..1
+      const duskGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      duskGrad.addColorStop(0, `rgba(62, 14, 78, ${(duskAmt * 0.22).toFixed(3)})`);
+      duskGrad.addColorStop(0.55, `rgba(54, 12, 72, ${(duskAmt * 0.16).toFixed(3)})`);
+      duskGrad.addColorStop(1, `rgba(32, 10, 48, ${(duskAmt * 0.18).toFixed(3)})`);
+      ctx.fillStyle = duskGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.restore();
+
+    return sunLift;
+  }
+
+  function paintWind(t, floweryY, grassY, pixel, sunLift) {
+    const colors = [
+      `rgba(255, 226, 134, ${(0.38 + sunLift * 0.24).toFixed(3)})`,
+      'rgba(255, 146, 174, 0.56)',
+      `rgba(255, 238, 206, ${(0.18 + sunLift * 0.12).toFixed(3)})`,
+    ];
+    const unit = Math.max(1, Math.floor(pixel / 2));
+    const span = canvas.width + 64 * unit;
+    // Span from open sunset sky above Flowery down to the golden grass rim skimming Kris's sprint
+    const top = Math.max(0, floweryY - 30 * pixel);
+    const bottom = Math.min(canvas.height, grassY + 6 * pixel);
+    const range = Math.max(1, bottom - top);
+    for (const w of wind) {
+      const travel = w.phase - t * w.speed;
+      const x = Math.round((travel - Math.floor(travel)) * span - 32 * unit);
+      const y = Math.round(top + w.depth * range + Math.sin(t * 3.6 + w.phase * 18) * 4.5 * unit);
+      ctx.fillStyle = colors[w.kind];
+      if (w.kind === 0) {
+        ctx.fillRect(x, y, (w.size + 2) * unit, unit);
+        ctx.fillRect(x + 3 * unit, y - unit, (w.size + 1) * unit, unit);
+      } else if (w.kind === 1) {
+        ctx.fillRect(x, y, 2 * unit, unit);
+        ctx.fillRect(x + unit, y - unit, unit, 3 * unit);
+      } else {
+        ctx.fillRect(x, y, (w.size * 5 + 10) * unit, 1);
+      }
+    }
+  }
+
+  function spriteFrame(sprite, t) {
+    return Math.floor(t * sprite.fps) % sprite.frames;
+  }
+
+  function paintTintedSprite(sprite, frame, hue, x, y, pixel, outline = false) {
+    const { width, height, image } = sprite;
+    const sourceX = width * frame;
+    const { canvas: buffer } = tintCtx;
+    tintCtx.clearRect(0, 0, buffer.width, buffer.height);
+    if (outline) {
+      for (let dy = 0; dy < 3; dy++) {
+        for (let dx = 0; dx < 3; dx++) {
+          if (dx !== 1 || dy !== 1) {
+            tintCtx.drawImage(image, sourceX, 0, width, height, dx, dy, width, height);
+          }
+        }
+      }
+    } else {
+      tintCtx.drawImage(image, sourceX, 0, width, height, 1, 1, width, height);
+    }
+    tintCtx.globalCompositeOperation = 'source-in';
+    tintCtx.fillStyle = outline ? `hsl(${hue}, 100%, 62%)` : `hsl(${hue}, 96%, 54%)`;
+    tintCtx.fillRect(0, 0, width + 2, height + 2);
+    tintCtx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(buffer, 0, 0, width + 2, height + 2,
+      x - pixel, y - pixel, (width + 2) * pixel, (height + 2) * pixel);
+  }
+
+  // Zero-jitter trajectory-locked trail: every ghost sits at the actor's EXACT past y(t - i*stepDt) & frame!
+  function paintTrail(sprite, x, getYAt, pixel, t, hue, stepDt, maxAlpha = 0.68) {
+    const spacing = Math.min(8 * pixel, x / trailHues.length);
+    for (let i = trailHues.length; i >= 1; i--) {
+      const ghostT = Math.max(0, t - i * stepDt);
+      const ghostFrame = spriteFrame(sprite, ghostT);
+      const ghostY = Math.round(getYAt(ghostT, ghostFrame));
+      const decay = Math.pow((trailHues.length + 1 - i) / (trailHues.length + 1), 1.15);
+      ctx.globalAlpha = maxAlpha * decay;
+      paintTintedSprite(sprite, ghostFrame, (hue + trailHues[i - 1]) % 360,
+        Math.round(x - i * spacing), ghostY, pixel);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function paintSprite(sprite, frame, x, y, pixel) {
+    const { width, height, image } = sprite;
+    ctx.drawImage(image, frame * width, 0, width, height, x, y, width * pixel, height * pixel);
+  }
+
+  function paintSunrise(t) {
+    if (!sunriseLayout) return;
+    const { pixel, grassY, krisX, floweryX, floweryY } = sunriseLayout;
+    const hue = (t * 210) % 360;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const sunLift = paintParallaxBackdropAndSun(t);
+    paintWind(t, floweryY, grassY, pixel, sunLift);
+
+    // Rainbow trails subtly gain extra vibrancy during deeper twilight dips!
+    const trailBoost = 1 + (1 - sunLift) * 0.14;
+
+    if (kris.image && kris.image.naturalWidth) {
+      const krisYAt = (tau, frame) => {
+        const lift = (1 - Math.cos(tau * 4 * Math.PI)) * pixel * 0.42;
+        return grassY - krisBootY[frame] * pixel - lift;
+      };
+      const frame = spriteFrame(kris, t);
+      const y = Math.round(krisYAt(t, frame));
+      paintTrail(kris, krisX, krisYAt, pixel, t, hue, 0.042, Math.min(0.82, 0.68 * trailBoost));
+      paintSprite(kris, frame, krisX, y, pixel);
+    }
+
+    if (flowery.image && flowery.image.naturalWidth) {
+      // Single clean smooth bob trajectory shared identically by Flowery AND its historical afterimages
+      const floweryCyAt = (tau) => floweryY + Math.sin(tau * 2.5) * pixel * 3.6;
+      const floweryYAt = (tau) => floweryCyAt(tau) - flowery.height * pixel / 2;
+
+      const frame = spriteFrame(flowery, t);
+      const cy = floweryCyAt(t);
+      const cx = floweryX + flowery.width * pixel / 2;
+      const y = Math.round(floweryYAt(t));
+
+      // Subtle twilight contrast halo behind Flowery so white body stays razor-sharp over the bright sun
+      const haloX = cx - 4 * pixel;
+      const halo = ctx.createRadialGradient(haloX, cy, 4 * pixel, haloX, cy, 34 * pixel);
+      halo.addColorStop(0, `rgba(47, 16, 47, ${(0.22 + sunLift * 0.08).toFixed(3)})`);
+      halo.addColorStop(0.55, 'rgba(47, 16, 47, 0.09)');
+      halo.addColorStop(1, 'rgba(47, 16, 47, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(haloX - 34 * pixel, cy - 34 * pixel, 68 * pixel, 68 * pixel);
+
+      paintTrail(flowery, floweryX, floweryYAt, pixel, t, hue + 36, 0.072, Math.min(0.86, 0.72 * trailBoost));
+
+      for (const [i, color] of soulColors.entries()) {
+        const angle = t * 1.35 + i * Math.PI / 3;
+        const x = cx + Math.cos(angle) * (25 + 3 * Math.sin(t * 2 + i)) * pixel;
+        const moteY = cy + Math.sin(angle) * (32 + 3 * Math.cos(t * 2 + i)) * pixel;
+        ctx.globalAlpha = 0.55 + 0.3 * Math.sin(t * 2 + i);
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x), Math.round(moteY), pixel, pixel);
+      }
+      ctx.globalAlpha = 1;
+
+      paintTintedSprite(flowery, frame, (hue + 105) % 360, floweryX, y, pixel, true);
+      paintSprite(flowery, frame, floweryX, y, pixel);
+    }
+  }
+
+  function isSunriseVisible() {
+    return getTheme() === 'light' && getLightScene() === 'sunrise' && !document.hidden;
+  }
+
+  function drawSunriseFrame(ts) {
+    if (!isSunriseVisible()) {
       rafId = 0;
-      ctx.clearRect(0, 0, cw, ch);
+      return;
+    }
+    paintSunrise(ts / 1000);
+    rafId = window.requestAnimationFrame(drawSunriseFrame);
+  }
+
+  function redrawSunrise() {
+    resizeSunriseCanvas();
+    paintSunrise(motionQuery.matches ? 0 : performance.now() / 1000);
+  }
+
+  function syncBackdropFX() {
+    if (!ctx) return;
+    window.cancelAnimationFrame(rafId);
+    rafId = 0;
+    if (isSunriseVisible()) {
+      preloadSunriseSprites();
+      redrawSunrise();
+      if (!motionQuery.matches) rafId = window.requestAnimationFrame(drawSunriseFrame);
+    } else if (getTheme() === 'dark' && !document.hidden && !motionQuery.matches) {
+      canvas.style.filter = '';
+      resizeCanvas();
+      lastTs = 0;
+      drawFrame(performance.now());
+    } else {
+      canvas.style.filter = '';
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
   }
 
   window.addEventListener('resize', () => {
-    if (getTheme() === 'dark') resizeCanvas();
+    if (!ctx) return;
+    if (isSunriseVisible()) redrawSunrise();
+    else if (getTheme() === 'dark') resizeCanvas();
   });
 
-  document.addEventListener('visibilitychange', syncCastleFX);
+  // A scrollbar can change the cover box without dispatching a window resize.
+  if (canvas && ctx) {
+    new ResizeObserver(() => {
+      if (isSunriseVisible()) redrawSunrise();
+    }).observe(canvas);
+  }
+
+  document.addEventListener('visibilitychange', syncBackdropFX);
+  motionQuery.addEventListener('change', syncBackdropFX);
 
   /* ------------------------------------------------------------------------
-     Theme Toggle & Dark Scenic View Mode
+     Theme Toggle, Light Scene Switcher & Scenic View Mode
      ------------------------------------------------------------------------ */
   const scenicBtn = document.getElementById('scenic-toggle');
   const scenicExitBtn = document.getElementById('scenic-exit-btn');
+  const lightSceneButtons = document.querySelectorAll('[data-light-scene-btn]');
   const mainWrap = document.querySelector('.main-wrap');
 
   function setScenic(active) {
-    const enabled = Boolean(active) && getTheme() === 'dark';
+    const enabled = Boolean(active) && hasScenicBackdrop();
     if (enabled) {
       root.setAttribute('data-scenic', 'true');
     } else {
@@ -300,24 +764,47 @@
     }
   }
 
+  function syncBackdropControls() {
+    const lightScene = getLightScene();
+    const dark = getTheme() === 'dark';
+    const lightLabel = lightScene === 'sunrise' ? '浅色 · 日出' : '浅色纸墨';
+    const activeBackdropName = dark ? '城堡镇夜色' : '日出花海';
+    const scenicLabel = '纯景模式：隐去正文欣赏' + activeBackdropName;
+    if (themeLabel) themeLabel.textContent = dark ? lightLabel : '城堡镇夜色';
+    themeBtn?.setAttribute('aria-pressed', String(dark));
+    scenicBtn?.setAttribute('title', scenicLabel);
+    scenicBtn?.setAttribute('aria-label', scenicLabel);
+    for (const button of lightSceneButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.lightSceneBtn === lightScene));
+    }
+  }
+
   function applyTheme(theme) {
     root.setAttribute('data-theme', theme);
     try {
       localStorage.setItem(STORAGE_THEME, theme);
     } catch {}
-    if (themeLabel) {
-      themeLabel.textContent = theme === 'dark' ? '浅色纸墨' : '城堡镇夜色';
-    }
-    if (themeBtn) {
-      themeBtn.setAttribute('aria-pressed', String(theme === 'dark'));
-    }
-    if (theme !== 'dark') {
-      setScenic(false);
-    }
-    syncCastleFX();
+    if (!hasScenicBackdrop()) setScenic(false);
+    syncBackdropControls();
+    syncBackdropFX();
   }
 
-  applyTheme(getTheme());
+  syncBackdropControls();
+  syncBackdropFX();
+
+  for (const button of lightSceneButtons) {
+    button.addEventListener('click', () => {
+      const scene = button.dataset.lightSceneBtn;
+      if (getTheme() !== 'light' || scene === getLightScene()) return;
+      root.setAttribute('data-light-scene', scene);
+      try {
+        localStorage.setItem(STORAGE_LIGHT_SCENE, scene);
+      } catch {}
+      if (!hasScenicBackdrop()) setScenic(false);
+      syncBackdropControls();
+      syncBackdropFX();
+    });
+  }
 
   themeBtn?.addEventListener('click', () => {
     applyTheme(getTheme() === 'dark' ? 'light' : 'dark');

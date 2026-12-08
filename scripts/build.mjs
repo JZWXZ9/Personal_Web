@@ -347,25 +347,32 @@ function renderLayout({
   const jsHref = `/assets/site.js?v=${assetHashes.js}`;
 
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="${escapeHtml(description)}" />
     <title>${escapeHtml(fullTitle)}</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    ${katexLink}
-    <link rel="stylesheet" href="${cssHref}" />
     <script>
       (function () {
+        var theme = 'light';
+        var lightScene = 'paper';
         try {
           var t = localStorage.getItem('jzwxz_theme');
           if (t === 'dark' || t === 'light') {
-            document.documentElement.setAttribute('data-theme', t);
+            theme = t;
+          }
+          if (localStorage.getItem('jzwxz_light_scene') === 'sunrise') {
+            lightScene = 'sunrise';
           }
         } catch (e) {}
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-light-scene', lightScene);
       })();
     </script>
+    ${katexLink}
+    <link rel="stylesheet" href="${cssHref}" />
   </head>
   <body>
     <header class="mobile-header">
@@ -430,6 +437,10 @@ function renderLayout({
         </div>
 
         <div class="sidebar-footer">
+          <div class="scene-switcher" role="group" aria-label="浅色模式背景">
+            <button type="button" data-light-scene-btn="paper" aria-pressed="true">纸墨</button>
+            <button type="button" data-light-scene-btn="sunrise" aria-pressed="false">日出花海</button>
+          </div>
           <div class="footer-controls">
             <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -785,6 +796,7 @@ function buildBlogPostPage(post, categories, navTree, assetHashes) {
 
     <div class="scenic-tail" aria-hidden="true">
       <span class="scenic-tail-hint">· CASTLE TOWN ·</span>
+      <span class="scenic-tail-hint scenic-tail-hint--sunrise">· 日出花海 ·</span>
     </div>
   `;
 
@@ -962,6 +974,7 @@ function buildNoteDetailPage(note, navTree, assetHashes) {
 
     <div class="scenic-tail" aria-hidden="true">
       <span class="scenic-tail-hint">· CASTLE TOWN ·</span>
+      <span class="scenic-tail-hint scenic-tail-hint--sunrise">· 日出花海 ·</span>
     </div>
   `;
 
@@ -1072,6 +1085,7 @@ function buildProjectDetailPage(proj, navTree, assetHashes) {
 
     <div class="scenic-tail" aria-hidden="true">
       <span class="scenic-tail-hint">· CASTLE TOWN ·</span>
+      <span class="scenic-tail-hint scenic-tail-hint--sunrise">· 日出花海 ·</span>
     </div>
   `;
 
