@@ -226,6 +226,75 @@ button {
     rgba(10, 14, 28, 0.42) 76%,
     rgba(8, 11, 22, 0.64) 100%
   );
+  transition: opacity 0.3s ease;
+}
+
+[data-theme="dark"][data-scenic="true"] .castle-backdrop-scrim {
+  opacity: 0.22;
+}
+
+/* Dark Mode Article-End Scenic Tail (hidden in Light Mode) */
+.scenic-tail {
+  display: none;
+}
+
+[data-theme="dark"] .scenic-tail {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 78vh;
+  padding-bottom: 16px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.scenic-tail-hint {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  color: rgba(186, 202, 236, 0.36);
+}
+
+/* Scenic Mode: gently fade out content & footer to admire Castle Town */
+.main-content,
+.page-footer {
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+[data-theme="dark"][data-scenic="true"] .main-content,
+[data-theme="dark"][data-scenic="true"] .page-footer {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  user-select: none;
+}
+
+[data-theme="dark"][data-scenic="true"] .main-wrap {
+  cursor: pointer;
+}
+
+.scenic-exit-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(128, 158, 228, 0.36);
+  background: rgba(14, 18, 34, 0.76);
+  color: #dce4f5;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+
+.scenic-exit-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(18, 24, 44, 0.9);
 }
 
 /* ==========================================================================
@@ -502,6 +571,40 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.footer-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scenic-toggle {
+  display: none;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+
+[data-theme="dark"] .scenic-toggle {
+  display: grid;
+}
+
+.scenic-toggle:hover,
+.scenic-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.scenic-toggle svg {
+  width: 15px;
+  height: 15px;
 }
 
 .theme-toggle {

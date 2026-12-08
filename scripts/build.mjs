@@ -429,12 +429,27 @@ function renderLayout({
         </div>
 
         <div class="sidebar-footer">
-          <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-            </svg>
-            <span id="theme-label">城堡镇夜色</span>
-          </button>
+          <div class="footer-controls">
+            <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+              <span id="theme-label">城堡镇夜色</span>
+            </button>
+            <button
+              type="button"
+              class="scenic-toggle"
+              id="scenic-toggle"
+              aria-pressed="false"
+              aria-label="切换纯景模式"
+              title="纯景模式：隐去正文欣赏城堡镇"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+                <circle cx="12" cy="12" r="2.75" />
+              </svg>
+            </button>
+          </div>
 
           <div class="social-links">
             <a class="icon-link" href="${SITE.githubUrl}" target="_blank" rel="noreferrer" aria-label="GitHub">
@@ -462,6 +477,10 @@ function renderLayout({
         </footer>
       </div>
     </div>
+
+    <button type="button" class="scenic-exit-btn" id="scenic-exit-btn" hidden>
+      返回阅读 · Esc
+    </button>
 
     <script src="${jsHref}" defer></script>
   </body>
@@ -762,6 +781,10 @@ function buildBlogPostPage(post, categories, navTree, assetHashes) {
     <article class="prose">
       ${post.html}
     </article>
+
+    <div class="scenic-tail" aria-hidden="true">
+      <span class="scenic-tail-hint">· CASTLE TOWN ·</span>
+    </div>
   `;
 
   return renderLayout({
@@ -935,6 +958,10 @@ function buildNoteDetailPage(note, navTree, assetHashes) {
     ${note.hasBody ? `<article class="prose note-body">${note.html}</article>` : ''}
     ${chaptersHtml}
     ${pdfViewerHtml}
+
+    <div class="scenic-tail" aria-hidden="true">
+      <span class="scenic-tail-hint">· CASTLE TOWN ·</span>
+    </div>
   `;
 
   return renderLayout({
@@ -1041,6 +1068,10 @@ function buildProjectDetailPage(proj, navTree, assetHashes) {
 
     ${renderArticleToc(proj.headings)}
     ${proj.hasBody ? `<article class="prose">${proj.html}</article>` : ''}
+
+    <div class="scenic-tail" aria-hidden="true">
+      <span class="scenic-tail-hint">· CASTLE TOWN ·</span>
+    </div>
   `;
 
   return renderLayout({

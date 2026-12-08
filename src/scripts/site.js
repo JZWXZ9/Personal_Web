@@ -289,8 +289,25 @@
   document.addEventListener('visibilitychange', syncCastleFX);
 
   /* ------------------------------------------------------------------------
-     Theme Toggle
+     Theme Toggle & Dark Scenic View Mode
      ------------------------------------------------------------------------ */
+  const scenicBtn = document.getElementById('scenic-toggle');
+  const scenicExitBtn = document.getElementById('scenic-exit-btn');
+  const mainWrap = document.querySelector('.main-wrap');
+
+  function setScenic(active) {
+    const enabled = Boolean(active) && getTheme() === 'dark';
+    if (enabled) {
+      root.setAttribute('data-scenic', 'true');
+    } else {
+      root.removeAttribute('data-scenic');
+    }
+    scenicBtn?.setAttribute('aria-pressed', String(enabled));
+    if (scenicExitBtn) {
+      scenicExitBtn.hidden = !enabled;
+    }
+  }
+
   function applyTheme(theme) {
     root.setAttribute('data-theme', theme);
     try {
@@ -302,6 +319,9 @@
     if (themeBtn) {
       themeBtn.setAttribute('aria-pressed', String(theme === 'dark'));
     }
+    if (theme !== 'dark') {
+      setScenic(false);
+    }
     syncCastleFX();
   }
 
@@ -309,6 +329,22 @@
 
   themeBtn?.addEventListener('click', () => {
     applyTheme(getTheme() === 'dark' ? 'light' : 'dark');
+  });
+
+  scenicBtn?.addEventListener('click', () => {
+    const isCurrentlyScenic = root.getAttribute('data-scenic') === 'true';
+    setScenic(!isCurrentlyScenic);
+    if (!isCurrentlyScenic) {
+      setDrawer(false, false);
+    }
+  });
+
+  scenicExitBtn?.addEventListener('click', () => setScenic(false));
+
+  mainWrap?.addEventListener('click', () => {
+    if (root.getAttribute('data-scenic') === 'true') {
+      setScenic(false);
+    }
   });
 
   /* ------------------------------------------------------------------------
@@ -367,8 +403,14 @@
   backdrop?.addEventListener('click', () => setDrawer(false, true));
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && sidebar?.classList.contains('is-open')) {
-      setDrawer(false, true);
+    if (event.key === 'Escape') {
+      if (root.getAttribute('data-scenic') === 'true') {
+        setScenic(false);
+        return;
+      }
+      if (sidebar?.classList.contains('is-open')) {
+        setDrawer(false, true);
+      }
     }
   });
 
@@ -454,6 +496,7 @@
       }
 
       updateSidebarActiveState(nextNav, nextSlug);
+      setScenic(false);
       setDrawer(false, false);
 
       // Gentle entrance transition without touching the Castle Town backdrop
