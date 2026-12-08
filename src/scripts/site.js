@@ -27,16 +27,18 @@
   let cw = 0;
   let ch = 0;
 
-  // Deterministic pixel stars across the upper midnight sky
-  const stars = Array.from({ length: 50 }, (_, i) => {
+  // Deterministic pixel stars strictly in the open upper night sky above the house roofs
+  const stars = Array.from({ length: 42 }, (_, i) => {
     const s1 = Math.sin(i * 12.9898) * 43758.5453;
     const s2 = Math.sin(i * 78.233 + 1.7) * 43758.5453;
     const s3 = Math.sin(i * 45.164 + 3.1) * 43758.5453;
-    let x = s1 - Math.floor(s1);
-    if (x > 0.41 && x < 0.59) {
-      x = x < 0.5 ? x - 0.16 : x + 0.16;
+    // Keep within x in [0.16, 0.84], avoiding the high foreground roofs & central beam
+    let x = 0.16 + (s1 - Math.floor(s1)) * 0.68;
+    if (x > 0.43 && x < 0.57) {
+      x = x < 0.5 ? x - 0.14 : x + 0.14;
     }
-    const y = 0.03 + (s2 - Math.floor(s2)) * 0.4;
+    const maxSkyY = x < 0.28 || x > 0.72 ? 0.18 : 0.28;
+    const y = 0.02 + (s2 - Math.floor(s2)) * maxSkyY;
     const speed = 1.0 + (s3 - Math.floor(s3)) * 2.2;
     const phase = (i * 1.37) % (Math.PI * 2);
     const size = i % 5 === 0 ? 3 : 2;
@@ -95,32 +97,33 @@
     ctx.clearRect(0, 0, cw, ch);
 
     const cx = Math.round(cw * 0.5);
-    // Aligns cleanly behind the castle spire in castle-town-bg.webp
-    const baseY = Math.round(ch * 0.42);
-    const maxHalfW = Math.min(cw * 0.048, 46);
+    // Rises from behind the lit castle spires (occluded cleanly by pixel-aligned castle-spires.webp!)
+    const baseY = Math.round(ch * 0.54);
+    const maxHalfW = Math.min(cw * 0.052, 50);
 
     // Canonical Deltarune slowly cycling iridescent Dark Fountain hue (cyan -> indigo -> violet -> magenta)
     const hue = 195 + Math.sin(t * 0.35) * 65 + 35; // cycles smoothly ~165..295
     const hue2 = hue + 32;
 
-    // 1. Soft cycling outer atmospheric aura around the Dark Fountain
+    // 1. Soft cycling atmospheric aura & castle backlighting strictly behind spires & houses
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
-    const auraW = maxHalfW * 3.4;
+    const auraW = maxHalfW * 3.0;
     const auraGrad = ctx.createLinearGradient(cx - auraW, 0, cx + auraW, 0);
     auraGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    auraGrad.addColorStop(0.28, `hsla(${hue2}, 82%, 56%, 0.14)`);
-    auraGrad.addColorStop(0.5, `hsla(${hue}, 92%, 68%, 0.32)`);
-    auraGrad.addColorStop(0.72, `hsla(${hue2}, 82%, 56%, 0.14)`);
+    auraGrad.addColorStop(0.24, `hsla(${hue2}, 82%, 56%, 0.16)`);
+    auraGrad.addColorStop(0.5, `hsla(${hue}, 92%, 68%, 0.38)`);
+    auraGrad.addColorStop(0.76, `hsla(${hue2}, 82%, 56%, 0.16)`);
     auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-    const vMask = ctx.createLinearGradient(0, baseY + 18, 0, 0);
-    vMask.addColorStop(0, 'rgba(0,0,0,0)');
-    vMask.addColorStop(0.18, 'rgba(255,255,255,1)');
-    vMask.addColorStop(1, 'rgba(255,255,255,1)');
-
     ctx.fillStyle = auraGrad;
     ctx.fillRect(cx - auraW, 0, auraW * 2, baseY + 10);
+
+    const castleHalo = ctx.createRadialGradient(cx, ch * 0.42, maxHalfW * 0.35, cx, ch * 0.42, maxHalfW * 3.6);
+    castleHalo.addColorStop(0, `hsla(${hue}, 90%, 72%, 0.44)`);
+    castleHalo.addColorStop(0.48, `hsla(${hue2}, 82%, 56%, 0.2)`);
+    castleHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = castleHalo;
+    ctx.fillRect(cx - maxHalfW * 4, 0, maxHalfW * 8, baseY + 20);
     ctx.restore();
 
     // 2. Build the canonical scalloped Dark Fountain pillar path (pixel-stepped)
@@ -185,17 +188,6 @@
       ctx.ellipse(cx, cy + 16, archW * 0.86, archH * 0.66, 0, Math.PI, 0);
       ctx.fill();
     }
-
-    // Subtle dark-cyan/white vertical highlight diamond peeking right above the castle spire
-    const sparkPulse = 0.65 + 0.35 * Math.sin(t * 5.2);
-    ctx.fillStyle = `hsla(${hue - 15}, 95%, 78%, ${(0.55 * sparkPulse).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.moveTo(cx, baseY - 22);
-    ctx.lineTo(cx + 8, baseY - 4);
-    ctx.lineTo(cx, baseY + 4);
-    ctx.lineTo(cx - 8, baseY - 4);
-    ctx.closePath();
-    ctx.fill();
     ctx.restore();
 
     // 4. Canonical glowing iridescent + crisp white scalloped rims along left & right edges

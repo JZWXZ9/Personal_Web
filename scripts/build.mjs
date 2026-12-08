@@ -390,8 +390,9 @@ function renderLayout({
     </header>
 
     <div class="castle-backdrop" aria-hidden="true">
-      <div class="castle-backdrop-image"></div>
+      <div class="castle-backdrop-art"></div>
       <canvas class="castle-backdrop-fx" id="castle-fx-canvas"></canvas>
+      <div class="castle-backdrop-spires"></div>
       <div class="castle-backdrop-ralsei">
         <div class="castle-ralsei-shadow"></div>
         <div class="castle-ralsei-sprite pixel-art"></div>
